@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "Plataforma de talleres municipales - Backend II",
-    "description": "Colección basada en el proyecto de la comisión 95280 y ampliada para probar registro, login con JWT, consulta del usuario autenticado y logout. Utiliza datos ficticios. Ejecutar registro, login, current, logout y nuevamente current para comprobar el flujo completo.",
+    "description": "Colección basada en el proyecto de la comisión 95280. Incluye registro, login, current y logout, con autenticación centralizada en Passport. También documenta el acceso opcional con Google. Los datos de ejemplo son ficticios. El flujo interactivo de Google se prueba en el navegador.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "item": [
@@ -44,7 +44,7 @@
             "method": "GET",
             "header": [],
             "url": "{{base_url}}/api/sessions",
-            "description": "Confirma que el recurso sessions está disponible. No verifica si existe una sesión autenticada; para eso se utiliza /current."
+            "description": "Confirma que el recurso sessions está disponible. No verifica autenticación; para eso se utiliza /current."
           },
           "response": []
         },
@@ -68,7 +68,7 @@
               }
             },
             "url": "{{base_url}}/api/sessions/register",
-            "description": "Crea un usuario con rol user. Normaliza el email y guarda la contraseña hasheada. Devuelve 201 sin password, 400 ante datos inválidos y 409 si el email ya existe. Para repetir un registro exitoso, cambiar user_email."
+            "description": "Utiliza la estrategia register de Passport. Crea un usuario con rol user, normaliza el email y guarda la contraseña hasheada. Devuelve 201 sin password, 400 ante datos inválidos y 409 si el email ya existe. El body no permite asignar otro rol ni un googleId. Para repetir un registro exitoso, cambiar user_email."
           },
           "response": []
         },
@@ -92,7 +92,7 @@
               }
             },
             "url": "{{base_url}}/api/sessions/login",
-            "description": "Devuelve 200 y establece la cookie currentUser con el JWT. La cookie es HttpOnly, SameSite=Lax y dura una hora; Secure se activa únicamente en producción. Las credenciales incorrectas devuelven 401 con el mensaje genérico Credenciales inválidas."
+            "description": "La estrategia login de Passport verifica las credenciales. El controller genera el JWT y establece la cookie currentUser. Devuelve 200 con Login correcto. La cookie es HttpOnly, SameSite=Lax y dura una hora; Secure se activa en producción. Credenciales incorrectas o una cuenta de Google sin contraseña local devuelven 401 con Credenciales inválidas."
           },
           "response": []
         },
@@ -102,7 +102,7 @@
             "method": "GET",
             "header": [],
             "url": "{{base_url}}/api/sessions/current",
-            "description": "Ejecutar después del login, utilizando la cookie currentUser guardada por Postman. No requiere body ni Bearer token. Devuelve 200 con id, email y role. Sin cookie o con un token inválido o vencido, devuelve 401 con el mensaje No autenticado."
+            "description": "Utiliza la estrategia current de Passport. Ejecutar después del login con la cookie currentUser guardada por Postman. No requiere body ni Bearer token. Devuelve 200 con id, email y role. Sin cookie o con token inválido o vencido devuelve 401 con No autenticado. La cookie obtenida en el navegador no se comparte automáticamente con Postman."
           },
           "response": []
         },
@@ -112,7 +112,32 @@
             "method": "POST",
             "header": [],
             "url": "{{base_url}}/api/sessions/logout",
-            "description": "Devuelve 200 con el mensaje Sesión cerrada y elimina la cookie currentUser. Después, repetir GET /api/sessions/current: debe responder 401. El logout elimina la cookie del cliente; no revoca copias del JWT que pudieran conservarse."
+            "description": "Devuelve 200 con Sesión cerrada y elimina la cookie currentUser del cliente que realiza la petición. Después, repetir /current desde ese mismo cliente: debe responder 401. No requiere una estrategia de Passport. El logout no revoca copias del JWT que pudieran conservarse."
+          },
+          "response": []
+        }
+      ]
+    },
+    {
+      "name": "Google OAuth",
+      "item": [
+        {
+          "name": "Iniciar acceso con Google - probar en navegador",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/sessions/google",
+            "description": "Abrir esta URL en el navegador para completar el flujo interactivo. Requiere GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET y GOOGLE_CALLBACK_URL configurados. Genera state, establece una cookie temporal HttpOnly y redirige a Google. Si la integración está deshabilitada devuelve 503. Después del acceso exitoso, consultar /api/sessions/current desde el mismo navegador."
+          },
+          "response": []
+        },
+        {
+          "name": "Rechazar callback sin iniciar el flujo",
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": "{{base_url}}/api/sessions/google/callback",
+            "description": "Prueba negativa: con Google habilitado, acceder directamente sin state ni cookie temporal debe devolver 401 con La solicitud de autenticación con Google es inválida o venció. El callback válido lo invoca Google durante el flujo del navegador; no se deben guardar códigos OAuth ni tokens en la colección. Con Google deshabilitado devuelve 503."
           },
           "response": []
         }
