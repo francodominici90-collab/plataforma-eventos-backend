@@ -15,6 +15,11 @@ const strategyResponses = {
     failureStatus: 401,
     failureMessage: "No autenticado",
     errorMessage: "No se pudo verificar la autenticación"
+  },
+  google: {
+    failureStatus: 401,
+    failureMessage: "No se pudo autenticar con Google",
+    errorMessage: "Ocurrió un error al autenticar con Google"
   }
 };
 
@@ -28,6 +33,20 @@ export function authenticate(strategyName) {
   }
 
   return (req, res, next) => {
+    if (
+      strategyName === "google" &&
+      (
+        req.query.error !== undefined ||
+        typeof req.query.code !== "string" ||
+        !req.query.code.trim()
+      )
+    ) {
+      return res.status(responses.failureStatus).json({
+        status: "error",
+        message: responses.failureMessage
+      });
+    }
+
     return passport.authenticate(
       strategyName,
       { session: false },
@@ -61,4 +80,21 @@ export function authenticate(strategyName) {
       }
     )(req, res, next);
   };
+}
+
+export function startGoogleAuthentication(req, res, next) {
+  // El inicio del flujo no debe procesar parámetros del callback.
+  if (Object.keys(req.query).length > 0) {
+    return res.status(400).json({
+      status: "error",
+      message: "Iniciá el acceso con Google desde la URL sin parámetros"
+    });
+  }
+
+  return passport.authenticate("google", {
+    session: false,
+    scope: ["openid", "profile", "email"],
+    state: req.googleOAuthState,
+    prompt: "select_account"
+  })(req, res, next);
 }

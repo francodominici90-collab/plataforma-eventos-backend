@@ -50,10 +50,56 @@ if (!/^[1-9]\d*(s|m|h|d)$/.test(jwtExpiresIn)) {
   );
 }
 
+const googleClientId = process.env.GOOGLE_CLIENT_ID?.trim() || "";
+const googleClientSecret = process.env.GOOGLE_CLIENT_SECRET?.trim() || "";
+const googleCallbackUrl = process.env.GOOGLE_CALLBACK_URL?.trim() || "";
+
+const googleEnabled = Boolean(googleClientId || googleClientSecret);
+
+if (googleEnabled) {
+  if (!googleClientId || !googleClientSecret || !googleCallbackUrl) {
+    throw new Error(
+      "Para habilitar Google, completá GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET y GOOGLE_CALLBACK_URL"
+    );
+  }
+
+  let callbackUrl;
+
+  try {
+    callbackUrl = new URL(googleCallbackUrl);
+  } catch {
+    throw new Error(
+      "GOOGLE_CALLBACK_URL debe ser una URL válida"
+    );
+  }
+
+  if (
+    !["http:", "https:"].includes(callbackUrl.protocol) ||
+    callbackUrl.username ||
+    callbackUrl.password ||
+    callbackUrl.search ||
+    callbackUrl.hash
+  ) {
+    throw new Error(
+      "GOOGLE_CALLBACK_URL debe usar HTTP o HTTPS y no incluir credenciales, query params ni fragmentos"
+    );
+  }
+
+  if (nodeEnv === "production" && callbackUrl.protocol !== "https:") {
+    throw new Error(
+      "GOOGLE_CALLBACK_URL debe utilizar HTTPS en producción"
+    );
+  }
+}
+
 export const env = {
   PORT: port,
   NODE_ENV: nodeEnv,
   MONGO_URL: process.env.MONGO_URL.trim(),
   JWT_SECRET: jwtSecret,
-  JWT_EXPIRES_IN: jwtExpiresIn
+  JWT_EXPIRES_IN: jwtExpiresIn,
+  GOOGLE_ENABLED: googleEnabled,
+  GOOGLE_CLIENT_ID: googleClientId,
+  GOOGLE_CLIENT_SECRET: googleClientSecret,
+  GOOGLE_CALLBACK_URL: googleCallbackUrl
 };

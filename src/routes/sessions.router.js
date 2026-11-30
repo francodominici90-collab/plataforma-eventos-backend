@@ -8,7 +8,15 @@ import {
   logout
 } from "../controllers/sessions.controller.js";
 
-import { authenticate } from "../middlewares/passport.middleware.js";
+import {
+  authenticate,
+  startGoogleAuthentication
+} from "../middlewares/passport.middleware.js";
+
+import {
+  prepareGoogleState,
+  validateGoogleState
+} from "../middlewares/google-state.middleware.js";
 
 const router = Router();
 
@@ -33,5 +41,18 @@ router.get(
 );
 
 router.post("/logout", logout);
+
+router.get(
+  "/google",
+  prepareGoogleState,
+  startGoogleAuthentication
+);
+
+router.get(
+  "/google/callback",
+  validateGoogleState,
+  authenticate("google"),
+  login
+);
 
 export default router;

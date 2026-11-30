@@ -1,6 +1,7 @@
 import passport from "passport";
 import { Strategy as LocalStrategy } from "passport-local";
 import { Strategy as JwtStrategy } from "passport-jwt";
+import { Strategy as GoogleStrategy } from "passport-google-oauth20";
 
 import { env } from "./config.js";
 import * as usersRepository from "../repositories/users.repository.js";
@@ -10,6 +11,10 @@ export function configurePassport() {
   configureRegisterStrategy();
   configureLoginStrategy();
   configureCurrentStrategy();
+
+  if (env.GOOGLE_ENABLED) {
+    configureGoogleStrategy();
+  }
 }
 
 function configureRegisterStrategy() {
@@ -176,7 +181,11 @@ function configureLoginStrategy() {
           const user =
             await usersRepository.getByEmailWithPassword(normalizedEmail);
 
-          if (!user) {
+          if (
+            !user ||
+            typeof user.password !== "string" ||
+            !user.password
+          ) {
             return invalidCredentials(done);
           }
 
@@ -189,11 +198,7 @@ function configureLoginStrategy() {
             return invalidCredentials(done);
           }
 
-          return done(null, {
-            id: user._id.toString(),
-            email: user.email,
-            role: user.role
-          });
+          return done(null, getAuthUser(user));
         } catch (error) {
           return done(error);
         }
@@ -236,6 +241,121 @@ function configureCurrentStrategy() {
       }
     )
   );
+}
+
+function configureGoogleStrategy() {
+  passport.use(
+    "google",
+    new GoogleStrategy(
+      {
+        clientID: env.GOOGLE_CLIENT_ID,
+        clientSecret: env.GOOGLE_CLIENT_SECRET,
+        callbackURL: env.GOOGLE_CALLBACK_URL
+      },
+      async (_accessToken, _refreshToken, profile, done) => {
+        try {
+          if (
+            profile?.provider !== "google" ||
+            typeof profile.id !== "string" ||
+            !profile.id.trim()
+          ) {
+            return done(null, false);
+          }
+
+          const googleId = profile.id;
+
+          const existingGoogleUser =
+            await usersRepository.getByGoogleId(googleId);
+
+          if (existingGoogleUser) {
+            return done(null, getAuthUser(existingGoogleUser));
+          }
+
+          const verifiedEmail = Array.isArray(profile.emails)
+            ? profile.emails.find(
+                (entry) =>
+                  entry?.verified === true &&
+                  typeof entry.value === "string"
+              )
+            : undefined;
+
+          if (!verifiedEmail) {
+            return done(null, false);
+          }
+
+          const normalizedEmail =
+            verifiedEmail.value.trim().toLowerCase();
+
+          const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+          if (!emailPattern.test(normalizedEmail)) {
+            return done(null, false);
+          }
+
+          const existingEmailUser =
+            await usersRepository.getByEmail(normalizedEmail);
+
+          if (existingEmailUser) {
+            throw createError(
+              "Este email ya tiene una cuenta. Iniciá sesión con su método original.",
+              409
+            );
+          }
+
+          const firstName =
+            typeof profile.name?.givenName === "string"
+              ? profile.name.givenName.trim()
+              : "";
+
+          const lastName =
+            typeof profile.name?.familyName === "string"
+              ? profile.name.familyName.trim()
+              : "";
+
+          let user;
+
+          try {
+            user = await usersRepository.create({
+              first_name: firstName,
+              last_name: lastName,
+              email: normalizedEmail,
+              googleId,
+              role: "user"
+            });
+          } catch (error) {
+            if (error.code !== 11000) {
+              throw error;
+            }
+
+            // Otra solicitud pudo crear esta cuenta al mismo tiempo.
+            const concurrentUser =
+              await usersRepository.getByGoogleId(googleId);
+
+            if (concurrentUser) {
+              return done(null, getAuthUser(concurrentUser));
+            }
+
+            throw createError(
+              "Este email ya tiene una cuenta. Iniciá sesión con su método original.",
+              409
+            );
+          }
+
+          return done(null, getAuthUser(user));
+        } catch (error) {
+          return done(error);
+        }
+      }
+    )
+  );
+}
+
+function getAuthUser(user) {
+  return {
+    id: user._id.toString(),
+    email: user.email,
+    role: user.role
+  };
 }
 
 function extractTokenFromCookie(req) {

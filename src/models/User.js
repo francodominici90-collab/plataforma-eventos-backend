@@ -3,12 +3,16 @@ import mongoose from "mongoose";
 const userSchema = new mongoose.Schema({
   first_name: {
     type: String,
-    required: true,
+    required: function () {
+      return !this.googleId;
+    },
     trim: true
   },
   last_name: {
     type: String,
-    required: true,
+    required: function () {
+      return !this.googleId;
+    },
     trim: true
   },
   email: {
@@ -20,8 +24,15 @@ const userSchema = new mongoose.Schema({
   },
   password: {
     type: String,
-    required: true,
+    required: function () {
+      return !this.googleId;
+    },
     select: false
+  },
+  googleId: {
+    type: String,
+    unique: true,
+    sparse: true
   },
   role: {
     type: String,
