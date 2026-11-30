@@ -1,5 +1,5 @@
-import * as sessionsService from "../services/sessions.service.js";
 import { env } from "../config/config.js";
+import { generateToken } from "../utils/jwt.js";
 
 const cookieOptions = {
   httpOnly: true,
@@ -15,26 +15,24 @@ export function getSessionStatus(req, res) {
   });
 }
 
-export async function register(req, res) {
-  try {
-    const user = await sessionsService.registerUser(req.body);
+export function register(req, res) {
+  const { id, first_name, last_name, email, role } = req.user;
 
-    return res.status(201).json({
-      status: "success",
-      payload: user
-    });
-  } catch (error) {
-    return handleError(
-      error,
-      res,
-      "No se pudo registrar el usuario"
-    );
-  }
+  return res.status(201).json({
+    status: "success",
+    payload: {
+      id,
+      first_name,
+      last_name,
+      email,
+      role
+    }
+  });
 }
 
-export async function login(req, res) {
+export function login(req, res) {
   try {
-    const token = await sessionsService.loginUser(req.body);
+    const token = generateToken(req.user);
 
     res.cookie("currentUser", token, {
       ...cookieOptions,
@@ -46,11 +44,12 @@ export async function login(req, res) {
       message: "Login correcto"
     });
   } catch (error) {
-    return handleError(
-      error,
-      res,
-      "No se pudo iniciar sesión"
-    );
+    console.error("No se pudo iniciar sesión", error.message);
+
+    return res.status(500).json({
+      status: "error",
+      message: "No se pudo iniciar sesión"
+    });
   }
 }
 
@@ -73,21 +72,5 @@ export function logout(req, res) {
   return res.status(200).json({
     status: "success",
     message: "Sesión cerrada"
-  });
-}
-
-function handleError(error, res, fallbackMessage) {
-  if ([400, 401, 409].includes(error.statusCode)) {
-    return res.status(error.statusCode).json({
-      status: "error",
-      message: error.message
-    });
-  }
-
-  console.error(fallbackMessage, error.message);
-
-  return res.status(500).json({
-    status: "error",
-    message: fallbackMessage
   });
 }
