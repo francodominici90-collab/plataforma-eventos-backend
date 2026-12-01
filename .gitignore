@@ -147,3 +147,7 @@ vite.config.ts.timestamp-*
 
 # Turbo Repo
 .turbo
+
+# Archivos locales de trabajo de Postman
+/postman/
+/.postman/
