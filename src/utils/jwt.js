@@ -13,9 +13,3 @@ export function generateToken(user) {
     expiresIn: env.JWT_EXPIRES_IN
   });
 }
-
-export function verifyToken(token) {
-  return jwt.verify(token, env.JWT_SECRET, {
-    algorithms: ["HS256"]
-  });
-}
